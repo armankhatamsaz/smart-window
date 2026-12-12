@@ -1,0 +1,7 @@
+{
+    "registry_url": "http://registry:8080",
+    "zone_name": "Bedroom 1",
+    "sensors": ["temp", "hum", "light"],
+    "has_actuator": true,
+    "service_ip": "gateway_bedroom1:8090"
+}

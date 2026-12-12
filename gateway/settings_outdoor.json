@@ -1,0 +1,7 @@
+{
+    "registry_url": "http://registry:8080",
+    "zone_name": "Outdoor",
+    "sensors": ["temp", "hum", "light"],
+    "has_actuator": false,
+    "service_ip": "gateway_outdoor:8090"
+}

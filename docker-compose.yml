@@ -1,0 +1,156 @@
+services:
+  # MQTT broker (Eclipse Mosquitto)
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    container_name: smarthome_broker
+    environment:
+      - TZ=Europe/Rome
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+
+  # Registry / service catalog
+  registry:
+    build: ./registry
+    container_name: smarthome_registry
+    environment:
+      - TZ=Europe/Rome
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./registry:/app
+    command: python main.py
+    restart: on-failure
+
+  # Living Room gateway
+  gateway_livingroom:
+    build: ./gateway
+    container_name: smarthome_gw_livingroom
+    environment:
+      - TZ=Europe/Rome
+      - CONFIG_FILE=settings_livingroom.json
+    ports:
+      - "8091:8090"
+    command: python connector.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # Bedroom 1 gateway
+  gateway_bedroom1:
+    build: ./gateway
+    container_name: smarthome_gw_bedroom1
+    environment:
+      - TZ=Europe/Rome
+      - CONFIG_FILE=settings_bedroom1.json
+    ports:
+      - "8092:8090"
+    command: python connector.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # Bedroom 2 gateway
+  gateway_bedroom2:
+    build: ./gateway
+    container_name: smarthome_gw_bedroom2
+    environment:
+      - TZ=Europe/Rome
+      - CONFIG_FILE=settings_bedroom2.json
+    ports:
+      - "8093:8090"
+    command: python connector.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # Outdoor gateway
+  gateway_outdoor:
+    build: ./gateway
+    container_name: smarthome_gw_outdoor
+    environment:
+      - TZ=Europe/Rome
+      - CONFIG_FILE=settings_outdoor.json
+    ports:
+      - "8094:8090"
+    command: python connector.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # Control logic / analyzer
+  analyzer:
+    build: ./control_logic
+    container_name: smarthome_analyzer
+    environment:
+      - TZ=Europe/Rome
+    command: python analyzer.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # Telegram bot
+  telegram_bot:
+    build: ./telegram_bot
+    container_name: smarthome_bot
+    environment:
+      - TZ=Europe/Rome
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+    command: python bot.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # ThingSpeak adaptor (cloud logger + history provider)
+  adaptor:
+    build: ./thingspeak_adaptor
+    container_name: smarthome_adaptor
+    environment:
+      - TZ=Europe/Rome
+      - THINGSPEAK_CH1_WRITE_KEY=${THINGSPEAK_CH1_WRITE_KEY:-}
+      - THINGSPEAK_CH1_READ_KEY=${THINGSPEAK_CH1_READ_KEY:-}
+      - THINGSPEAK_CH2_WRITE_KEY=${THINGSPEAK_CH2_WRITE_KEY:-}
+      - THINGSPEAK_CH2_READ_KEY=${THINGSPEAK_CH2_READ_KEY:-}
+    ports:
+      - "8081:8081"
+    command: python adaptor.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+
+  # Temperature forecaster (machine learning on the stored history)
+  forecaster:
+    build: ./forecaster
+    container_name: smarthome_forecaster
+    environment:
+      - TZ=Europe/Rome
+    ports:
+      - "8082:8082"
+    command: python forecaster.py
+    restart: on-failure
+    depends_on:
+      - registry
+      - mosquitto
+      - adaptor
+
+  # Static web server for the dashboard
+  dashboard:
+    image: python:3.11-slim
+    container_name: smarthome_dashboard
+    working_dir: /app
+    environment:
+      - TZ=Europe/Rome
+    volumes:
+      - ./dashboard:/app
+    ports:
+      - "80:8000"
+    command: python -m http.server 8000
